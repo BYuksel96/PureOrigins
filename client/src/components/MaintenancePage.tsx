@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import WorkScene from "./maintenance/WorkScene";
 import brandIcon from "../assets/PO-icon.png";
 
 const maintenanceCopy =
@@ -24,6 +25,8 @@ export default function MaintenancePage(): JSX.Element {
           <p>{maintenanceCopy}</p>
         </div>
       </section>
+
+      <WorkScene />
 
       <footer className="maintenance-footer">
         <span>
