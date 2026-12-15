@@ -55,15 +55,23 @@ p {
   isolation: isolate;
 }
 
-.maintenance-page::before {
-  content: "";
+.maintenance-scene {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("./assets/maintenance-background.png");
-  background-repeat: no-repeat;
-  background-size: 100% auto;
-  background-position: center center;
+  pointer-events: none;
+}
+
+.maintenance-scene canvas {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 100%;
+  aspect-ratio: 1672 / 941;
+  height: min(56.28vw, 100dvh);
+  mask-image: linear-gradient(transparent, black 8%, black 92%, transparent);
+  background: url("./assets/maintenance-background.png") right center / contain no-repeat;
 }
 
 .maintenance-page::after {
@@ -73,7 +81,7 @@ p {
   bottom: 0;
   left: 0;
   z-index: -1;
-  height: clamp(4rem, 10dvh, 7rem);
+  height: 7dvh;
   pointer-events: none;
   background: linear-gradient(
     180deg,
@@ -119,8 +127,7 @@ p {
 }
 
 .maintenance-copy {
-  width: min(45vw, 43rem);
-  transform: translateY(clamp(-2.2rem, -5dvh, -0.5rem));
+  width: min(33.5vw, 43rem);
 }
 
 .maintenance-copy h1 {
@@ -128,7 +135,7 @@ p {
   margin: 0;
   color: var(--secondary);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(2.9rem, min(6.1vw, 11dvh), 5.9rem);
+  font-size: min(6.1vw, 9.8dvh, 5.9rem);
   line-height: 0.98;
   font-weight: 700;
   letter-spacing: 0;
@@ -138,11 +145,12 @@ p {
   max-width: 27rem;
   margin: clamp(0.85rem, 2.2dvh, 1.55rem) 0 0;
   color: rgba(38, 69, 42, 0.86);
-  font-size: clamp(0.95rem, min(1.55vw, 2.75dvh), 1.28rem);
+  font-size: clamp(0.8rem, min(1.55vw, 2.75dvh), 1.28rem);
   line-height: 1.65;
 }
 
 .maintenance-footer {
+  grid-row: -2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -153,23 +161,55 @@ p {
   text-align: center;
 }
 
-@media (max-width: 760px) {
+/* Keep the lower part of the frame clear for the two crossing routes. */
+@media (aspect-ratio > 11/10) {
+  .maintenance-hero {
+    position: absolute;
+    bottom: 48%;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .maintenance-page {
+    grid-template-rows: 14dvh 1fr 8dvh;
+  }
+
+  .maintenance-copy h1 {
+    max-width: 5.5em;
+    font-size: min(5.6vw, 9dvh);
+  }
+
+  .maintenance-copy p {
+    font-size: min(1.72vw, 3.3dvh);
+    margin-top: 2dvh;
+    line-height: 1.3;
+  }
+}
+
+@media (max-aspect-ratio: 11/10) {
   .maintenance-page {
     --maintenance-rail: clamp(1rem, 5vw, 1.65rem);
-    grid-template-rows: clamp(4.2rem, 10dvh, 5.2rem) 1fr clamp(
+    grid-template-rows: clamp(4.2rem, 10dvh, 5.2rem) auto 1fr clamp(
         2rem,
         5dvh,
         2.7rem
       );
   }
 
-  .maintenance-page::before {
-    background-size: auto clamp(24rem, 50dvh, 29rem);
-    background-position: 86% calc(100% - clamp(4.5rem, 9dvh, 5.4rem));
+  .maintenance-scene {
+    position: relative;
+    container-type: size;
+  }
+
+  .maintenance-scene canvas {
+    /* Centre the workers, whose midpoint is 31% from the right edge. */
+    right: max(0px, 50% - 59cqh);
+    width: min(155cqw, 190cqh);
+    height: auto;
   }
 
   .maintenance-page::after {
-    height: clamp(8rem, 23dvh, 15rem);
+    height: clamp(3rem, 8dvh, 6rem);
     background: linear-gradient(
       180deg,
       rgba(252, 242, 226, 0),
@@ -181,7 +221,7 @@ p {
   .maintenance-hero {
     align-items: flex-start;
     justify-content: center;
-    padding-top: clamp(1.4rem, 6dvh, 4rem);
+    padding-top: clamp(0.6rem, 4dvh, 4rem);
     text-align: center;
   }
 

@@ -14,6 +14,7 @@ const assert = (condition, message) => {
 
 const app = read("src/App.tsx");
 const maintenance = read("src/components/MaintenancePage.tsx");
+const scene = read("src/components/maintenance/WorkScene.tsx");
 const styles = read("src/styles.css");
 const assetPath = path.join(
   root,
@@ -57,9 +58,12 @@ assert(
   styles.includes("maintenance-background.png") &&
     styles.includes("100dvh") &&
     styles.includes("overflow: hidden") &&
-    !/maintenance-[^{]+{[^}]*animation:/i.test(styles) &&
-    !styles.includes("@keyframes maintenance-"),
-  "styles.css must use a full-viewport static background without animation."
+    maintenance.includes("<WorkScene") &&
+    scene.includes("maintenance-background.png") &&
+    scene.includes("requestAnimationFrame") &&
+    scene.includes("cancelAnimationFrame") &&
+    scene.includes("prefers-reduced-motion: reduce"),
+  "The full-viewport work scene must preserve the original background and respect reduced motion."
 );
 
 assert(
@@ -67,4 +71,11 @@ assert(
   "Production background must exist at src/assets/maintenance-background.png."
 );
 
-console.log("Maintenance page static verification passed.");
+// The cutout paths and pivot points depend on this exact coordinate space.
+const png = fs.readFileSync(assetPath);
+assert(
+  png.readUInt32BE(16) === 1672 && png.readUInt32BE(20) === 941,
+  "The work scene requires the original 1672 x 941 illustration."
+);
+
+console.log("Maintenance page verification passed.");
