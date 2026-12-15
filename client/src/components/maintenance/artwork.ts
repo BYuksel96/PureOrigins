@@ -51,13 +51,28 @@ export function texture(ctx: Context, image: HTMLImageElement, outline: string, 
   ctx.restore();
 }
 
-const brush = `M1098 454 L1106 442 Q1102 434 1105 427
- Q1118 414 1120 419 Q1128 409 1124 397 L1135 379 L1149 347
+// Keep the real grip on the pencil. The cutout includes the cuff so the
+// wrist can rotate without exposing the join at the end of the sleeve.
+const pencilGrip = `M725 512 C721 505 732 500 736 506 L776 565
+ Q799 573 789 586 L800 602 L806 619 L791 608 L781 595
+ Q783 601 774 604 Q774 620 758 614 Q749 622 739 618
+ Q725 627 719 608 Q716 594 730 589 Q743 565 762 564 Z`;
+
+// Separate the bristles from the hand so they can pivot at the grip.
+const brush = `M1118 421 Q1128 409 1124 397 L1135 379 L1149 347
  L1154 334 L1157 335 L1161 332 L1161 335 L1166 334 L1166 336
  L1170 334 L1170 337 L1175 336 L1175 339 L1180 337 L1182 340
  L1186 340 L1186 343 L1191 343 L1182 369 L1160 396 L1148 413
- Q1136 411 1130 425 Q1135 428 1129 431 Q1130 437 1124 438
- Q1125 446 1117 444 L1109 458 Z`;
+ Q1136 411 1130 425Z`;
+
+// The thumb is above the fingers in all three grips. Mirror horizontally
+// for the opposite hand, without turning the glove upside down.
+const railGrip = `M1276 675 Q1288 665 1291 687 Q1296 705 1281 707
+ C1272 721 1233 739 1230 718 Q1214 714 1221 699 Q1214 691 1226 682
+ L1243 680 Q1226 669 1238 659 Q1244 655 1276 675Z`;
+const coneGrip = `M1563 635 Q1576 629 1583 647 Q1585 660 1576 664
+ Q1566 685 1543 686 Q1538 687 1536 683 Q1523 684 1523 675
+ L1532 673 L1546 654 Q1526 651 1527 640 Q1527 625 1563 635Z`;
 
 function restore(ctx: Context, image: HTMLImageElement) {
   function patch(
@@ -158,7 +173,17 @@ export function parts(image: HTMLImageElement) {
       (c) => restore(c, image),
     );
   });
-  const tool = layer(1095, 330, 100, 132, (ctx) => texture(ctx, image, brush));
+  const pencil = layer(715, 500, 95, 130, (ctx) => texture(ctx, image, pencilGrip));
+  const rail = layer(1214, 654, 82, 80, (ctx) => texture(ctx, image, railGrip));
+  const coneHand = layer(1520, 627, 68, 64, (ctx) => texture(ctx, image, coneGrip));
+  const tool = layer(1095, 330, 100, 132, (ctx) => {
+    path(
+      ctx,
+      "M1098 454 L1122 413 L1132 422 L1109 458Z",
+      taper(ctx, 1108, 434, 1122, 442, "#713414", "#d69643", "#753408"),
+    );
+    texture(ctx, image, brush);
+  });
   const orange = layer(676, 342, 272, 354, (ctx) => {
     texture(
       ctx,
@@ -276,6 +301,6 @@ export function parts(image: HTMLImageElement) {
     L1200 613 Q1215 613 1220 625 L1180 646 L1063 628Z`,
     ),
   );
-  return { board, berry, tool, orange, avocado, banana, cone, greens };
+  return { board, berry, tool, pencil, rail, coneHand, orange, avocado, banana, cone, greens };
 }
 export type Parts = ReturnType<typeof parts>;

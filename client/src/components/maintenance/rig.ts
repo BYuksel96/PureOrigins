@@ -1,4 +1,4 @@
-import { type Context, oval, shadow, taper } from "./artwork";
+import { type Context, type Sprite, oval, shadow, taper } from "./artwork";
 import { type Point, type Walk, ease } from "./motion";
 const sleeves = {
   orange: ["#263408", "#3e5019", "#52622d", "#677641", "#7c864f"],
@@ -79,20 +79,35 @@ export function glance(
 }
 
 type Fruit = keyof typeof sleeves;
-export function glove(c: Context, x: number, y: number, r: number, angle = 0, fruit: Fruit = "avocado") {
-  const colors = sleeves[fruit];
-  c.save();
-  c.translate(x, y);
-  c.rotate(angle);
-  c.scale(r / 18, r / 18);
-  oval(c, 0, 0, 17, 18, taper(c, -6, -17, 5, 19, colors[3], colors[1], colors[0]));
-  for (let i = 0; i < 3; i++) {
-    const fy = i * 8 - 6;
-    oval(c, -7, fy, 13 - i, 6, taper(c, -9, fy - 6, -7, fy + 6, colors[3], colors[1], colors[0]));
-  }
-  c.rotate(0.55);
-  oval(c, -10, -11, 12, 6, taper(c, -10, -17, -9, -5, colors[4], colors[2], colors[0]));
-  c.restore();
+// These anchors are measured in the source picture. The arm ends inside
+// the rolled cuff, while the fingers stay centred on the prop's edge.
+export function glove(
+  c: Context,
+  sprite: Sprite,
+  x: number,
+  y: number,
+  side: number,
+  size: number,
+  angle: number,
+  cone = false,
+) {
+  const matrix = new DOMMatrix()
+    .translate(x, y)
+    .scale(side * size, size)
+    .rotate((angle * 180) / Math.PI)
+    .translate(cone ? -1552 : -1254, cone ? -658 : -693);
+  return {
+    wrist: cone ? joint(matrix, 1575, 649) : joint(matrix, 1284, 690),
+    draw() {
+      c.save();
+      c.setTransform(c.getTransform().multiply(matrix));
+      c.shadowColor = "rgba(57,31,0,.38)";
+      c.shadowOffsetY = 2;
+      c.shadowBlur = 3;
+      sprite(c);
+      c.restore();
+    },
+  };
 }
 
 // Feet are placed in scene coordinates, independent of torso motion. Solve

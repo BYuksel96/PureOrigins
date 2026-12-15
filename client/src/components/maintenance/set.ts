@@ -1,5 +1,5 @@
 import { type Context, type Parts, layer, oval, path, taper, texture, shadow } from "./artwork";
-import { steps } from "./motion";
+import { steps, paintPot } from "./motion";
 
 // Draw the woodwork with the grain of the original crate and sign.
 export function plank(c: Context, im: HTMLImageElement, x: number, y: number, w: number, h: number) {
@@ -36,16 +36,19 @@ function stairs(ctx: Context, image: HTMLImageElement) {
     for (const dx of [7, w - 7]) oval(ctx, l + dx, y + 11, 1.8, 2.2, "#593512");
   }
   // Paint kettle on the ground, clear of the lowest tread.
-  shadow(ctx, 925, 713, 58, 10);
+  ctx.save();
+  ctx.translate(paintPot.x, paintPot.y);
+  shadow(ctx, 0, 45, 58, 10);
   path(
     ctx,
-    "M899 668 H951 L948 708 Q925 717 902 708Z",
-    taper(ctx, 899, 670, 951, 670, "#796039", "#c4af87", "#fff4d9", "#a58e67", "#66522b"),
+    "M-26 0 H26 L23 40 Q0 49 -23 40Z",
+    taper(ctx, -26, 2, 26, 2, "#796039", "#c4af87", "#fff4d9", "#a58e67", "#66522b"),
   );
-  ctx.fillStyle = taper(ctx, 902, 695, 949, 695, "#264123", "#638447", "#2a4b22");
-  ctx.fillRect(902, 679, 47, 23);
-  oval(ctx, 925, 668, 26, 6, "#eed8a3");
-  oval(ctx, 925, 668, 23, 4, "#62813b");
+  ctx.fillStyle = taper(ctx, -23, 27, 24, 27, "#264123", "#638447", "#2a4b22");
+  ctx.fillRect(-23, 11, 47, 23);
+  oval(ctx, 0, 0, 26, 6, "#eed8a3");
+  oval(ctx, 0, 0, 23, 4, "#62813b");
+  ctx.restore();
 }
 
 function shrub(ctx: Context, x: number, y: number, size: number) {

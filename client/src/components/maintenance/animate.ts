@@ -1,53 +1,96 @@
 import { type Context, type Parts, layer, texture, parts, path, shadow, taper } from "./artwork";
 import { cargo } from "./cargo";
 import { arm, glance, glove, joint, legs, torso } from "./rig";
-import { climb, cones, delivery, ease, mix, loads, inspection, windowed, coneGround, stations } from "./motion";
+import {
+  climb,
+  cones,
+  delivery,
+  ease,
+  mix,
+  loads,
+  inspection,
+  windowed,
+  paintPot,
+  coneGround,
+  stations,
+} from "./motion";
+import { bananaBody, strawberryBody } from "./turns";
 import { scenery } from "./set";
 
 function painter(c: Context, image: HTMLImageElement, art: Parts, time: number) {
   const pose = climb(time);
-  const { t, paint, dip } = pose;
-  const sweep = 0.5 - 0.5 * Math.cos(Math.PI * 4 * ease((t - 4.2) / 3.2));
-  const lean = 0.08 * dip + 0.047 * paint;
+  const { t, paint, dip, facing } = pose;
+  const sweep = 0.5 - 0.5 * Math.cos(Math.PI * 4 * ease((t - 4.2) / 2.5));
+  const lean = 0.08 * dip * facing + 0.047 * paint;
   const matrix = torso(pose, { x: 1040, y: 516 }, 1, lean, dip * 9);
-  legs(c, pose, "strawberry", 46, 13, 11, 1, 9 * dip);
+  legs(c, pose, "strawberry", 46, 13, 11, facing, 9 * dip);
+  const swing = Math.sin((t * Math.PI) / 0.72) * windowed(t, 0, 13.6, 0.35);
+  const side = facing < 0 ? -1 : 1;
+  // Bring the second hand up to steady the handle during the turn.
+  const steady = ease(1 - Math.abs(facing) / 0.86);
+  const far = joint(matrix, 1040 - side * 52, 414);
+  const free = glove(
+    c,
+    art.rail,
+    far.x - side * mix(16 + 8 * swing, -40, steady),
+    far.y + 42,
+    -side,
+    0.42,
+    mix(-1.2, -0.15, steady),
+  );
+  function freeArm() {
+    arm(
+      c,
+      `M${far.x} ${far.y} Q${far.x - side * (21 - 15 * steady)} ${far.y + 12 + 31 * steady} ${free.wrist.x} ${free.wrist.y}`,
+      11,
+      "strawberry",
+    );
+  }
+  freeArm();
   c.save();
   c.setTransform(c.getTransform().multiply(matrix));
-  const swing = Math.sin((t * Math.PI) / 0.72) * windowed(t, 0, 13.6, 0.35);
-  arm(c, `M990 411 q-21 12 ${-16 - 10 * swing} 37`, 11, "strawberry");
-  glove(c, 974 - 10 * swing, 448, 10, 0, "strawberry");
-  art.berry(c);
-  glance(
-    c,
-    image,
-    [
-      [1056, 382, 13, 15, 1062, 384, 7.5, 10],
-      [1094, 375, 9.5, 14, 1097, 377, 5.5, 9],
-    ],
-    (t + 0.13) % 4.62,
-    -1,
-    3 - 7 * paint + dip,
-    "#e84c1b",
-  );
+  strawberryBody(c, image, art, facing, t, 3 - 7 * paint + dip);
   c.restore();
 
-  // The brush pivots at the bristle tips. Lower it into the kettle only
-  // at ground level, then follow the left leaf with two coats upstairs.
-  const shoulder = joint(matrix, 1056, 436);
-  const tx = mix(mix(shoulder.x + 145, 1198 + 47 * sweep, paint), 925, dip) + Math.sin(dip * Math.PI) * 38;
-  const ty = mix(mix(shoulder.y - 66 + swing * 4, 306 + 39 * sweep, paint), 670, dip);
-  const angle = mix(mix(23, 12 + 24 * sweep, paint), 128, dip);
+  if (steady > 0) freeArm();
+  free.draw();
+
+  // Anchor the tips on the leaf or in the pot. As the painter turns, the
+  // brush points out towards the viewer and its projected length shortens.
+  const shoulder = joint(matrix, 1040 + 16 * facing, 436);
+  const tx =
+    mix(mix(shoulder.x + 145 * facing, 1198 + 47 * sweep, paint), paintPot.x, dip) -
+    Math.sin(dip * Math.PI) * 38;
+  const ty = mix(mix(shoulder.y - 66 + swing * 4, 306 + 39 * sweep, paint), paintPot.y + 2, dip);
+  const angle = ((mix(mix(23, 12 + 24 * sweep, paint), 128, dip) - 59.3) * Math.PI) / 180;
+  const length = 112 * (1 - 0.28 * dip);
+  const dx = length * Math.cos(angle) * facing,
+    dy = length * Math.sin(angle);
+  const hx = tx - dx,
+    hy = ty - dy + 19 * (1 - facing ** 2);
+  const projectedY = dy * (0.45 + 0.55 * facing ** 2);
   const brush = new DOMMatrix()
-    .translate(tx, ty)
-    .rotate(angle)
-    .scale(1 - 0.28 * dip)
-    .translate(-1172, -337);
-  const hand = joint(brush, 1112, 433);
+    .translate(hx, hy)
+    .rotate((Math.atan2(projectedY, dx) * 180) / Math.PI)
+    .scale(Math.hypot(projectedY, dx) / 112, 1 - 0.28 * dip)
+    .rotate(59.3)
+    .translate(-1115, -433);
+  const turnWrist = ease((0.94 - Math.abs(facing)) / 0.75);
+  const hand = glove(
+    c,
+    art.rail,
+    hx + side * 12 * steady,
+    hy,
+    turnWrist < 0.5 ? -side : side,
+    0.48 - 0.06 * steady,
+    -0.12 - 1.36 * Math.sin(Math.PI * turnWrist),
+  );
+  const upper = joint(matrix, 1040 + side * mix(16, 52, turnWrist), 436 - 22 * turnWrist);
   if (t > 4.2 && t < 9.5) {
     c.save();
     c.clip(new Path2D("M1194 300 Q1252 311 1263 372 C1247 350 1207 365 1194 300Z"));
     c.beginPath();
-    c.rect(1194, 297, 64 * ease((t - 4.2) / 1.02), 80);
+    c.rect(1194, 297, 64 * ease((t - 4.2) / 0.8), 80);
     c.clip();
     c.globalAlpha = 0.8 * (1 - ease((t - 7.65) / 1.85));
     path(
@@ -60,7 +103,7 @@ function painter(c: Context, image: HTMLImageElement, art: Parts, time: number) 
   }
   arm(
     c,
-    `M${shoulder.x} ${shoulder.y} Q${shoulder.x + 25} ${shoulder.y + 14} ${hand.x} ${hand.y}`,
+    `M${upper.x} ${upper.y} Q${upper.x + side * (25 - 19 * turnWrist)} ${upper.y + 14 + 29 * turnWrist} ${hand.wrist.x} ${hand.wrist.y}`,
     13,
     "strawberry",
   );
@@ -68,6 +111,7 @@ function painter(c: Context, image: HTMLImageElement, art: Parts, time: number) 
   c.setTransform(c.getTransform().multiply(brush));
   art.tool(c);
   c.restore();
+  hand.draw();
 }
 
 function supervisor(c: Context, image: HTMLImageElement, art: Parts, time: number, left: number) {
@@ -93,54 +137,56 @@ function supervisor(c: Context, image: HTMLImageElement, art: Parts, time: numbe
     -7 * check + 6 * nod,
     "#f99715",
   );
-  // The board travels with the far hand. The pencil stays upright in
-  // the near hand, entirely to the left of the board, even during a nod.
-  const { x, y } = pencil;
-  arm(c, `M686 557 Q657 631 ${x} ${y}`, 24, "orange");
-  c.save();
-  c.translate(x, y);
-  c.rotate(pencil.angle);
-  c.fillStyle = taper(c, -6, 0, 6, 0, "#a66502", "#ffce16", "#fff171", "#ce7802");
-  c.fillRect(-6, -75, 12, 95);
-  path(c, "M-6 -75 L0 -94 L6 -75Z", "#e5bd79");
-  path(c, "M-2 -87 L0 -94 L2 -87Z", "#423629");
-  c.fillStyle = "#afaea1";
-  c.fillRect(-6, 15, 12, 8);
-  c.fillStyle = "#dc663b";
-  c.fillRect(-6, 23, 12, 9);
-  c.restore();
-  glove(c, x, y, 24, -0.3, "orange");
+  // Keep the pencil and its original gripping hand rigidly attached.
+  const pen = new DOMMatrix()
+    .translate(pencil.x, pencil.y)
+    .rotate((pencil.rotation * 180) / Math.PI)
+    .translate(-757, -590);
+  const wrist = joint(pen, 725, 605);
+  arm(c, `M686 557 Q655 ${637 - 37 * check} ${wrist.x} ${wrist.y}`, 24, "orange");
+  c.setTransform(c.getTransform().multiply(pen));
+  art.pencil(c);
   c.restore();
 }
 
 function banana(c: Context, image: HTMLImageElement, art: Parts, time: number) {
-  const { pose, active, grip, crouch, index } = cones(time);
+  const { pose, active, grip, crouch, index, facing } = cones(time);
   const matrix = torso(pose, { x: 1555, y: 784 }, 0.76, -0.105 * crouch, 25 * crouch);
-  const near = joint(matrix, 1622, 568),
-    far = joint(matrix, 1517, 559);
-  const hx = mix(near.x + 18 * pose.swing, active.x + 34, grip);
-  const hy = mix(near.y + 94, active.y - 37, grip);
-  const fx = mix(far.x - 27 * pose.swing - 18, active.x - 32, grip);
-  const fy = mix(far.y + 87, active.y - 48, grip);
-  legs(c, pose, "banana", 72, 20, 17, -1, crouch * 27);
-  arm(c, `M${far.x} ${far.y} Q${fx - 18} ${fy - 42} ${fx} ${fy}`, 16, "banana");
-  glove(c, fx, fy, 13, 3);
+  legs(c, pose, "banana", 72, 20, 17, facing, crouch * 27);
+  function reach(side: number) {
+    const shoulder = joint(matrix, 1555 + side * (54 + 16 * (1 - facing ** 2)) - 14 * facing, 568);
+    const x = mix(shoulder.x + side * (18 + pose.swing * 20), active.x + side * 39, grip);
+    const y = mix(shoulder.y + 98, active.y - 22, grip);
+    const hand = glove(c, art.coneHand, x, y, side, 0.77, -1.05 * (1 - grip), true);
+    const loose = glove(c, art.rail, x, y, side, 0.64, -1.28 * (1 - grip));
+    const wrist = { x: mix(loose.wrist.x, hand.wrist.x, grip), y: mix(loose.wrist.y, hand.wrist.y, grip) };
+
+    arm(
+      c,
+      `M${shoulder.x} ${shoulder.y} Q${shoulder.x + side * 25} ${wrist.y + 1} ${wrist.x} ${wrist.y}`,
+      17,
+      "banana",
+    );
+    return () => {
+      c.save();
+      if (grip < 1) {
+        c.globalAlpha = 1 - grip;
+        loose.draw();
+      }
+      if (grip > 0) {
+        c.globalAlpha = grip;
+        hand.draw();
+      }
+      c.restore();
+    };
+  }
+  const side = facing < 0 ? -1 : 1;
+  const far = reach(side);
   c.save();
   c.setTransform(c.getTransform().multiply(matrix));
-  art.banana(c);
-  glance(
-    c,
-    image,
-    [
-      [1527, 476, 10.5, 19, 1527, 479, 8, 12],
-      [1568, 477, 14.5, 20, 1563, 480, 9, 12],
-    ],
-    (time + 0.9) % 4.2,
-    1 - grip,
-    4 * grip,
-    "#f8bc12",
-  );
+  bananaBody(c, image, art, facing, time, grip);
   c.restore();
+  const near = reach(-side);
   function cone(x: number, y: number) {
     shadow(c, x, coneGround, 72, 11, 0.7 * ease((y - coneGround + 95) / 95));
     c.save();
@@ -152,8 +198,8 @@ function banana(c: Context, image: HTMLImageElement, art: Parts, time: number) {
   }
   if (index === 1) cone(stations[0], coneGround);
   cone(active.x, active.y);
-  arm(c, `M${near.x} ${near.y} Q${near.x + 10} ${hy + 5} ${hx} ${hy}`, 17, "banana");
-  glove(c, hx, hy, 16, -0.28);
+  far();
+  near();
 }
 
 function porter(
@@ -176,12 +222,19 @@ function porter(
   legs(c, pose, "avocado", 59, 27, 18, direction, 26 * crouch);
   const rear = joint(matrix, 1241, 595),
     near = joint(matrix, 1381, 616);
-  const backX = mix(rear.x + direction * (22 + 38 * pose.swing), crate.x + direction * 99, grip);
+  const backX = mix(rear.x + direction * (22 + 38 * pose.swing), crate.x + direction * 92, grip);
   const backY = mix(rear.y + 92, crate.y - 81, grip);
-  const handX = mix(near.x - direction * (30 + 44 * pose.swing), crate.x - direction * 92, grip);
+  const handX = mix(near.x - direction * (30 + 44 * pose.swing), crate.x - direction * 89, grip);
   const handY = mix(near.y + 93, crate.y - 71, grip);
-  arm(c, `M${rear.x} ${rear.y} Q${backX} ${backY - 55} ${backX} ${backY}`, 17, "avocado");
-  glove(c, backX, backY, 14, direction < 0 ? Math.PI : 0);
+  const back = glove(c, art.rail, backX, backY, direction, 0.64, -1.34 * (1 - grip));
+  const front = glove(c, art.rail, handX, handY, -direction, 0.75, -1.28 * (1 - grip));
+  arm(
+    c,
+    `M${rear.x} ${rear.y} Q${rear.x + direction * 26} ${backY - 35} ${back.wrist.x} ${back.wrist.y}`,
+    17,
+    "avocado",
+  );
+  back.draw();
   c.save();
   c.setTransform(c.getTransform().multiply(matrix));
   art.avocado(c);
@@ -207,9 +260,21 @@ function porter(
   };
   // Walk behind the load after releasing it. While gripping, the two
   // hands wrap the side rails and only the near forearm crosses in front.
-  if (grip > 0) box();
-  arm(c, `M${near.x} ${near.y} Q${near.x - direction * 18} ${handY + 1} ${handX} ${handY}`, 19, "avocado");
-  glove(c, handX, handY, 16, direction < 0 ? -0.28 : Math.PI);
+  if (grip > 0) {
+    box();
+    // Curl the far fingers over the upright, leaving the sleeve behind it.
+    c.save();
+    c.globalAlpha = ease((grip - 0.68) / 0.32);
+    back.draw();
+    c.restore();
+  }
+  arm(
+    c,
+    `M${near.x} ${near.y} Q${near.x - direction * 18} ${handY + 1} ${front.wrist.x} ${front.wrist.y}`,
+    19,
+    "avocado",
+  );
+  front.draw();
   if (grip === 0) box();
 }
 

@@ -24,12 +24,44 @@ test("each tread is reached in order, and painting and dipping happen on their r
       pose.feet.every((foot) => Math.abs(foot.y - step.y) < 0.01 && Math.abs(foot.x - step.x) < 14),
     );
     if (level >= 0 && landings.at(-1) !== level) landings.push(level);
-    if (pose.paint) assert.equal(level, 5);
-    if (pose.dip) assert.equal(level, 0);
+    if (pose.paint) {
+      assert.equal(level, 5);
+      assert.equal(pose.facing, 1);
+    }
+    if (pose.dip) {
+      assert.equal(level, 0);
+      assert.equal(pose.facing, -1);
+    }
   }
   assert.deepEqual(landings, [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]);
   assert.equal(climb(5).paint, 1);
   assert.equal(climb(10.5).dip, 1);
+});
+
+test("the painter and cone worker pivot in place and always walk forwards", () => {
+  for (const job of [climb, cones]) {
+    const turns = [];
+    let prev = job(0);
+    for (let frame = 1; frame < cycleLength * 60; frame++) {
+      const state = job(frame / 60);
+      const dx = (state.pose ?? state).x - (prev.pose ?? prev).x;
+      if (Math.abs(dx) > 0.00001) assert.equal(state.facing, Math.sign(dx));
+      if (Math.abs(state.facing) < 1) {
+        assert.equal(dx, 0);
+        if (job === climb) {
+          assert.ok(state.y === steps[0].y || state.y === steps.at(-1).y);
+          assert.equal(state.paint + state.dip, 0);
+        } else {
+          assert.ok(state.grip === 0 || state.grip === 1);
+          if (state.grip) assert.ok(Math.abs(state.active.x - state.pose.x - 93 * state.facing) < 0.01);
+        }
+        if (Math.abs(prev.facing) === 1) turns.push(state.grip ?? prev.facing);
+        assert.ok(Math.abs(state.facing - prev.facing) < 0.15);
+      }
+      prev = state;
+    }
+    assert.deepEqual(turns, job === climb ? [1, -1, 1, -1] : [0, 0, 1, 1]);
+  }
 });
 
 test("supervisor enters, inspects and exits with pencil and glove clear of the clipboard", () => {
@@ -41,9 +73,10 @@ test("supervisor enters, inspects and exits with pencil and glove clear of the c
     if (!state) continue;
     if (state.check) assert.equal(climb(frame / 60).y, steps[5].y);
     // The back of the board starts at x=803 in torso space.
-    const { x, angle } = state.pencil;
-    assert.ok(x + Math.max(30, 32 * Math.abs(Math.sin(angle)) + 6) < 803);
-    assert.ok(angle < 0);
+    // The tip is 49px right and 29px below the centre of the original grip.
+    const { x, rotation } = state.pencil;
+    const tip = x + 49 * Math.cos(rotation) - 29 * Math.sin(rotation);
+    assert.ok(Math.max(x + 40, tip) < 803);
   }
 });
 
